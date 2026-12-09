@@ -161,3 +161,8 @@ appliquant est signalé et revalidé, pas glissé dans le diff.
 - Les réponses d'actions qui re-formattent l'état des tags renvoient la liste
   complète catégories + liens (`formateListe()`, réponse
   `{categories, liensParNom}`) — indexés via `rep.res.categories`, pas `rep.res`.
+- Un code copié d'une sœur est relu variable par variable : le clonage d'une 
+  action voisine (routes jumelles, gabarits dupliqués) est la première source de 
+  bugs silencieux du projet — chaque référence à `req.file`, `req.body`, aux chemins et 
+  aux noms est vérifiée contre CE que reçoit la route copiée, pas ce que recevait sa 
+  sœur. Le clone est relu en entier avant d'être validé, try/catch compris.

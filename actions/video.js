@@ -66,31 +66,39 @@ exports.upload = async (req, res) => {
 }
 
 exports.uploadLocal = async (req, res) => {
-    console.log('Requête reçue: upload de nouvelles vidéos')
-    const ancienTitre = req.body.titre
-    req.body.titre = req.body.titre.replaceAll(' ', '_')
-    req.body.titre = req.body.titre.replaceAll('&', 'and')
-    req.body.titre = req.body.titre.replaceAll('#', 'n')
-    if (assainir.fragChemin(req.body.titre) === null) {
-        return res.status(400).json({message: 'Titre invalide'})
+    try {
+        console.log('Requête reçue: upload local d\'une vidéo')
+        const ancienTitre = req.body.titre
+        req.body.titre = req.body.titre.replaceAll(' ', '_')
+        req.body.titre = req.body.titre.replaceAll('&', 'and')
+        req.body.titre = req.body.titre.replaceAll('#', 'n')
+        if (assainir.fragChemin(req.body.titre) === null) {
+            return res.status(400).json({message: 'Titre invalide'})
+        }
+        fs.renameSync(CHEMIN_TEMP_TRAVAIL+'/'+ancienTitre, CHEMIN_TEMP_UPLOAD+req.body.titre)
+        const nouvelleVideo = await new ffmpeg(CHEMIN_TEMP_UPLOAD+req.body.titre)
+        const duree = nouvelleVideo.metadata.duration.seconds
+        const hashConcat = Buffer.alloc(24)
+        for (let i = 0; i < 3; i++) {
+            await extraitFrame(CHEMIN_TEMP_UPLOAD+req.body.titre, duree*[0.3, 0.6, 0.9][i], CHEMIN_TEMP_TRAVAIL+'/instant_'+(i+1)+'.jpg')
+            const hash = await calculeHash(fs.readFileSync(CHEMIN_TEMP_TRAVAIL+'/instant_'+(i+1)+'.jpg'))
+            hash.copy(hashConcat, i*8)
+        }
+        let couverture = null
+        if (fs.existsSync(CHEMIN_TEMP_TRAVAIL+'/instant_2.jpg'))
+            couverture = await sharp(CHEMIN_TEMP_TRAVAIL+'/instant_2.jpg').jpeg().toFile((CHEMIN_TEMP_TRAVAIL+'/temp.jpg'))
+        else
+            couverture = await sharp(CHEMIN_TEMP_TRAVAIL+'/instant_1.jpg').jpeg().toFile((CHEMIN_TEMP_TRAVAIL+'/temp.jpg'))
+        for (let i = 1; i <= 3; i++)
+            fs.promises.unlink('./temp/instant_' + i + '.jpg').catch(() => {})
+        sauvegardeVideo({file: {originalname: req.body.titre}, hash: hashConcat, taille: {width: couverture.width, height: couverture.height}}).then((media) => res.status(200).json({message: 'Bien reçu', id: (media !== null)?media._id:null, name: (media !== null)?media.name:null}))
     }
-    fs.renameSync(CHEMIN_TEMP_TRAVAIL+'/'+ancienTitre, CHEMIN_TEMP_UPLOAD+req.body.titre)
-    const nouvelleVideo = await new ffmpeg(CHEMIN_TEMP_UPLOAD+req.body.titre)
-    const duree = nouvelleVideo.metadata.duration.seconds
-    const hashConcat = Buffer.alloc(24)
-    for (let i = 0; i < 3; i++) {
-        await extraitFrame(CHEMIN_TEMP_UPLOAD+req.file.originalname, duree*[0.3, 0.6, 0.9][i], CHEMIN_TEMP_TRAVAIL+'/instant_'+(i+1)+'.jpg')
-        const hash = await calculeHash(fs.readFileSync(CHEMIN_TEMP_TRAVAIL+'/instant_'+(i+1)+'.jpg'))
-        hash.copy(hashConcat, i*8)
+    catch(error) {
+        console.log(error)
+        for (let i = 1; i <= 3; i++)
+            fs.promises.unlink('./temp/instant_' + i + '.jpg').catch(() => {})
+        res.status(400).json({message: 'problème pendant l\'upload local'})
     }
-    let couverture = null
-    if (fs.existsSync(CHEMIN_TEMP_TRAVAIL+'/instant_2.jpg'))
-        couverture = await sharp(CHEMIN_TEMP_TRAVAIL+'/instant_2.jpg').jpeg().toFile((CHEMIN_TEMP_TRAVAIL+'/temp.jpg'))
-    else
-        couverture = await sharp(CHEMIN_TEMP_TRAVAIL+'/instant_1.jpg').jpeg().toFile((CHEMIN_TEMP_TRAVAIL+'/temp.jpg'))
-    for (let i = 1; i <= 3; i++)
-        fs.promises.unlink('./temp/instant_' + i + '.jpg').catch(() => {})
-    sauvegardeVideo({file: {originalname: req.body.titre}, hash: hashConcat, taille: {width: couverture.width, height: couverture.height}}).then((media) => res.status(200).json({message: 'Bien reçu', id: (media !== null)?media._id:null, name: (media !== null)?media.name:null}))
 }
 
 exports.supprime = async (req, res) => {

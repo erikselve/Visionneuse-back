@@ -83,7 +83,7 @@ exports.decrementeTagsMedia = async (media) => {
     for (const idTag of media.tags) {
         const tag = await tagBDD.findById(idTag)
         if (tag === null) continue   // id fantôme : rien à décrémenter, l'audit s'en occupe
-        await decrementeTag(tag.nom)   // la voie canonique : tag et catégorie ensemble
+        await exports.decrementeTag(tag.nom)   // la voie canonique : tag et catégorie ensemble
     }
 }
 

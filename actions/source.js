@@ -239,7 +239,7 @@ exports.consulte = async (req, res) => {
     await source.save()
     formatAllSources().then((rep) => {
         res.status(200).json({liste: rep})
-    })    
+    })
 }
 
 exports.renomme = async (req, res) => {
