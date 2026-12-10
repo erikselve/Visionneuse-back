@@ -101,7 +101,18 @@ appliquant est signalé et revalidé, pas glissé dans le diff.
   pose au DÉCODAGE (deuxième argument de `sharp()`), sans lui seule la première
   frame est décodée.
 - **ffmpeg** : `-y` systématique, noms de fichiers temporaires uniques, stdio
-  avec stdin 'ignore' et écouteur 'error' obligatoire.
+  avec stdin 'ignore' et écouteur 'error' obligatoire. La commande passe
+  toujours par `spawn` en tableau d'arguments, jamais une chaîne concaténée :
+  un nom de fichier avec apostrophe casse la commande concaténée (le backfill
+  des clips a échoué en silence trois fois pour cette raison).
+- **Sauvegarde : la branche échec RESTITUE** : le fichier déplacé dans la
+  bibliothèque retourne au temp d'upload (le fossoyeur à 2 h s'en charge),
+  les annexes partielles partent avec lui, et une restitution qui échoue
+  elle-même est SIGNÉE en log (« orphelin signé »). Un échec de sauvegarde
+  ne doit jamais laisser de fichier installé dans `PATH_*` sans entrée en
+  base — les orphelins historiques (Aerith, 2024-2026) nés de l'ancien
+  comportement ont été ratissés par `audit-migration/audit-orphelins.js`,
+  réutilisable après toute suspicion.
 
 ## Sources : trois identifiants, une grammaire
 
@@ -166,3 +177,10 @@ appliquant est signalé et revalidé, pas glissé dans le diff.
   bugs silencieux du projet — chaque référence à `req.file`, `req.body`, aux chemins et 
   aux noms est vérifiée contre CE que reçoit la route copiée, pas ce que recevait sa 
   sœur. Le clone est relu en entier avant d'être validé, try/catch compris.
+- Un changement de convention de nommage des fichiers annexes rattrape TOUS
+  les annexes déjà posés (webp ET clips, sans oublier les doublons de
+  population) : le fix de dérivation du 20/10/2026 a réparé le code et
+  régénéré les couvertures, mais a laissé 379 clips sous leur ancien nom —
+  la dette s'est révélée des semaines plus tard, en 404 au survol des
+  vignettes. Un correctif de nommage sans migration des fichiers existants
+  est une dette silencieuse.
