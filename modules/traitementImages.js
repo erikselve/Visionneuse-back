@@ -6,8 +6,9 @@ const {genereMiniature} = require('./genereMiniature.js')
 const { decrementeTagsMedia } = require('../actions/tag.js')
 
 async function sauvegarde(fichier) {
+    let nouveauNom
     try {
-        const nouveauNom = await genereNom(fichier.file.originalname, PATH_IMAGE)
+        nouveauNom = await genereNom(fichier.file.originalname, PATH_IMAGE)
         fs.renameSync(CHEMIN_TEMP_UPLOAD+fichier.file.originalname, PATH_IMAGE+nouveauNom)
         await genereMiniature(PATH_IMAGE+nouveauNom, PATH_IMAGE+'miniatures/'+sansExtension(nouveauNom)+'.webp')
         const imRecue = new mediaBDD({name: nouveauNom, nomFichier: nouveauNom, taille: fichier.taille, hash: fichier.hash, type: 'image',
@@ -18,6 +19,17 @@ async function sauvegarde(fichier) {
     }
     catch(error) {
         console.log(error);
+        if (nouveauNom) {
+            try {
+                //restitution : le média retourne au temp d'upload sous son nom d'origine, l'annexe partielle part
+                if (fs.existsSync(PATH_IMAGE+nouveauNom)) fs.renameSync(PATH_IMAGE+nouveauNom, CHEMIN_TEMP_UPLOAD+fichier.file.originalname)
+                const miniature = PATH_IMAGE+'miniatures/'+sansExtension(nouveauNom)+'.webp'
+                if (fs.existsSync(miniature)) fs.unlinkSync(miniature)
+            }
+            catch(eRestitution) {
+                console.log('RESTITUTION ÉCHOUÉE pour '+fichier.file.originalname+' : '+eRestitution.message+' — ORPHELIN SIGNÉ conservé dans '+PATH_IMAGE)
+            }
+        }
         return null
     }
 }

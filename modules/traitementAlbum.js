@@ -20,8 +20,9 @@ function formatNomFichier(nombre) {
 }
 
 async function sauvegarde(fichier) {
+    let nouveauNom
     try {
-        const nouveauNom = await genereNom(fichier.file.originalname, PATH_ALBUM)
+        nouveauNom = await genereNom(fichier.file.originalname, PATH_ALBUM)
         fs.mkdirSync(PATH_ALBUM+nouveauNom)
         const couverture = await sharp(CHEMIN_TEMP_UPLOAD+fichier.nom+'/00001/00001.jpg').metadata()
         for (let index = 0; index < fichier.taille.length; index++) {
@@ -45,6 +46,27 @@ async function sauvegarde(fichier) {
     }
     catch(error) {
         console.log(error);
+        if (nouveauNom) {
+            try {
+                //restitution : les pages déjà déplacées retournent au temp d'upload, le répertoire album et l'annexe partent
+                const repAlbum = PATH_ALBUM+nouveauNom
+                if (fs.existsSync(repAlbum)) {
+                    for (const rep of fs.readdirSync(repAlbum)) {
+                        const cible = CHEMIN_TEMP_UPLOAD+fichier.nom+'/'+rep
+                        fs.mkdirSync(cible, {recursive: true})
+                        for (const element of fs.readdirSync(repAlbum+'/'+rep))
+                            fs.renameSync(repAlbum+'/'+rep+'/'+element, cible+'/'+element)
+                        fs.rmdirSync(repAlbum+'/'+rep)
+                    }
+                    fs.rmdirSync(repAlbum)
+                }
+                const couverture = PATH_ALBUM+'couvertures/'+sansExtension(nouveauNom)+'.webp'
+                if (fs.existsSync(couverture)) fs.unlinkSync(couverture)
+            }
+            catch(eRestitution) {
+                console.log('RESTITUTION ÉCHOUÉE pour '+fichier.nom+' : '+eRestitution.message+' — ORPHELIN SIGNÉ conservé dans '+PATH_ALBUM)
+            }
+        }
         return null
     }
 }

@@ -7,8 +7,9 @@ const {genereMiniature} = require('./genereMiniature.js')
 const { decrementeTagsMedia } = require('../actions/tag.js')
 
 async function sauvegarde(fichier) {
+    let nouveauNom
     try {
-        const nouveauNom = await genereNom(fichier.file.originalname, PATH_VIDEO)
+        nouveauNom = await genereNom(fichier.file.originalname, PATH_VIDEO)
         const couvertureTemp = CHEMIN_TEMP_TRAVAIL+'/couv_'+fichier.file.originalname
         fs.renameSync(CHEMIN_TEMP_TRAVAIL+'/temp.jpg', couvertureTemp)
         await genereMiniature(couvertureTemp, PATH_VIDEO+'couvertures/'+sansExtension(nouveauNom)+'.webp')
@@ -25,6 +26,18 @@ async function sauvegarde(fichier) {
     }
     catch(error) {
         console.log(error);
+        if (nouveauNom) {
+            try {
+                //restitution : le média retourne au temp d'upload sous son nom d'origine, les annexes partielles partent
+                if (fs.existsSync(PATH_VIDEO+nouveauNom)) fs.renameSync(PATH_VIDEO+nouveauNom, CHEMIN_TEMP_UPLOAD+fichier.file.originalname)
+                const base = sansExtension(nouveauNom)
+                for (const annexe of [PATH_VIDEO+'couvertures/'+base+'.webp', PATH_VIDEO+'couvertures/clip_'+base+'.mp4'])
+                    if (fs.existsSync(annexe)) fs.unlinkSync(annexe)
+            }
+            catch(eRestitution) {
+                console.log('RESTITUTION ÉCHOUÉE pour '+fichier.file.originalname+' : '+eRestitution.message+' — ORPHELIN SIGNÉ conservé dans '+PATH_VIDEO)
+            }
+        }
         return null
     }
 }
