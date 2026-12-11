@@ -11,7 +11,7 @@ const { extension } = require('../modules/genereNom.js')
 exports.upload = async (req, res) => {
     try {
         if (req.file.originalname.length > 150) { 
-            req.file.originalname = req.file.originalname.slice(0, 150)+extension(req.file.originalname)
+            req.file.originalname = req.file.originalname.slice(0, 149)+'.'+extension(req.file.originalname)
         }
         if (assainir.fragChemin(req.file.originalname) === null) {
             return res.status(400).json({message: 'Nom de fichier invalide'})
